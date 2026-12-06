@@ -213,12 +213,14 @@ SolarSysToolWin::SolarSysToolWin()
     wxFlexGridSizer *blobDiamGrid = new wxFlexGridSizer(2, 5, 5, 15);
     wxStaticText *minBlobDiameter_Label = new wxStaticText(m_basic_tab, wxID_ANY, _("Min Pixels:"));
     m_minBlobDiameter = new wxSpinCtrlDouble(m_basic_tab, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(80, -1),
-                                             wxSP_ARROW_KEYS, PT_RADIUS_MIN * 2, PT_RADIUS_MAX * 2, 50.0, 10.0);
+                                             wxSP_ARROW_KEYS, (double) SsgDefaultSettings::MIN_RADIUS * 2,
+                                             (double) SsgDefaultSettings::MAX_RADIUS * 2, 50.0, 10.0);
     m_minBlobDiameter->SetToolTip(_("Minimum expected object diameter in pixels.  "));
     m_minBlobDiameterAngle = new wxStaticText(m_basic_tab, wxID_ANY, "20 arc-min");
     wxStaticText *maxBlobDiameter_Label = new wxStaticText(m_basic_tab, wxID_ANY, _("Max Pixels:"));
     m_maxBlobDiameter = new wxSpinCtrlDouble(m_basic_tab, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(80, -1),
-                                             wxSP_ARROW_KEYS, PT_RADIUS_MIN * 2, PT_RADIUS_MAX * 2, 250, 10.0);
+                                             wxSP_ARROW_KEYS, (double) SsgDefaultSettings::MIN_RADIUS * 2,
+                                             (double) SsgDefaultSettings::MAX_RADIUS * 2, 250, 10.0);
     m_maxBlobDiameter->SetToolTip(
         _("Maximum expected object diameter in pixels. Maintain a clear ring of sky around the target"));
     m_maxBlobDiameterAngle = new wxStaticText(m_basic_tab, wxID_ANY, "60 arc-min");
@@ -278,13 +280,17 @@ SolarSysToolWin::SolarSysToolWin()
     // for consistency with blobs
     m_contourModeWarning = new wxStaticText(m_expert_tab, wxID_ANY, _("BLOB MODE IS ACTIVE"));
     wxStaticText *minDiameter_Label = new wxStaticText(m_expert_tab, wxID_ANY, _("Min Pixels:"));
-    m_minDiameter = new wxSpinCtrlDouble(m_expert_tab, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(90, -1),
-                                         wxSP_ARROW_KEYS, PT_RADIUS_MIN, PT_RADIUS_MAX, PT_MIN_RADIUS_DEFAULT, 10.0);
+    m_minDiameter =
+        new wxSpinCtrlDouble(m_expert_tab, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(90, -1), wxSP_ARROW_KEYS,
+                             (double) SsgDefaultSettings::MIN_RADIUS, (double) SsgDefaultSettings::MAX_RADIUS,
+                             (double) SsgDefaultSettings::MIN_RADIUS_DEFAULT, 10.0);
     m_minDiameter->SetToolTip(_("Minimum object diameter in pixels. Set this a few pixels lower than "
                                 "the actual object diameter. "));
     wxStaticText *maxDiameter_Label = new wxStaticText(m_expert_tab, wxID_ANY, _("Max Pixels:"));
-    m_maxDiameter = new wxSpinCtrlDouble(m_expert_tab, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(90, -1),
-                                         wxSP_ARROW_KEYS, PT_RADIUS_MIN, PT_RADIUS_MAX, PT_MAX_RADIUS_DEFAULT, 10.0);
+    m_maxDiameter =
+        new wxSpinCtrlDouble(m_expert_tab, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(90, -1), wxSP_ARROW_KEYS,
+                             (double) SsgDefaultSettings::MIN_RADIUS, (double) SsgDefaultSettings::MAX_RADIUS,
+                             (double) SsgDefaultSettings::MAX_RADIUS_DEFAULT, 10.0);
     m_maxDiameter->SetToolTip(_("Maximum object diameter in pixels. Set this a few pixels higher than "
                                 "the actual object diameter. "));
     m_minContourDiameterAngle = new wxStaticText(m_expert_tab, wxID_ANY, "20 arc-min");
@@ -311,7 +317,8 @@ SolarSysToolWin::SolarSysToolWin()
     wxStaticText *ThresholdLabel =
         new wxStaticText(m_expert_tab, wxID_ANY, _("Sharpening Threshold:"), wxDefaultPosition, wxDefaultSize, 0);
     m_contourEdgeThresholdSlider =
-        new wxSlider(m_expert_tab, wxID_ANY, PT_HIGH_THRESHOLD_DEFAULT, PT_HIGH_THRESHOLD_MAX / 4, PT_HIGH_THRESHOLD_MAX,
+        new wxSlider(m_expert_tab, wxID_ANY, (double) SsgDefaultSettings::CONTOUR_THRESHOLD_DEFAULT,
+                     (double) SsgDefaultSettings::MAX_CONTOUR_THRESHOLD / 4, (double) SsgDefaultSettings::MAX_CONTOUR_THRESHOLD,
                      wxPoint(20, 20), wxSize(400, -1), wxSL_HORIZONTAL | wxSL_LABELS);
     m_contourEdgeThresholdSlider->SetToolTip(_("Higher values reduce sensitivity to weaker edges, resulting in "
                                                "cleaner contour. This is displayed in red when the display of "
@@ -406,7 +413,8 @@ SolarSysToolWin::SolarSysToolWin()
     // Camera settings group
     wxStaticBoxSizer *pCamGroup = new wxStaticBoxSizer(wxVERTICAL, this, _("Camera settings"));
     wxBoxSizer *pCamSizer1 = new wxBoxSizer(wxHORIZONTAL);
-    m_ExposureCtrl = NewSpinner(this, _T("%5.0f"), 1000, PT_CAMERA_EXPOSURE_MIN, PT_CAMERA_EXPOSURE_MAX, 20);
+    m_ExposureCtrl = NewSpinner(this, _T("%5.0f"), 1000, (double) SsgCameraDefaultSettings::CAMERA_EXPOSURE_MIN,
+                                (double) SsgCameraDefaultSettings::CAMERA_EXPOSURE_MAX, 20);
     m_GainCtrl = NewSpinner(this, _T("%3.0f"), 0, 0, 100, 1);
     m_CadenceCtrl = NewSpinner(this, _T("%5.0f"), 1000, 500, 20000, 500);
     pCamSizer1->AddSpacer(5);
@@ -597,7 +605,7 @@ void SolarSysToolWin::RestoreContourSearchParameters()
     m_solarSystemObj->SetMaxRadius(val);
     ShowAngularSize(2.0 * val, m_maxContourDiameterAngle);
 
-    val = pConfig->Profile.GetInt("/PlanetTool/Threshold", PT_BLOB_THRESHOLD_DEFAULT);
+    val = pConfig->Profile.GetInt("/PlanetTool/Threshold", (int) SsgDefaultSettings::CONTOUR_THRESHOLD_DEFAULT);
     m_contourEdgeThresholdSlider->SetValue(val);
     m_solarSystemObj->SetContourEdgeThresholds(val);
 }
@@ -964,9 +972,8 @@ void SolarSysToolWin::OnMountTrackingRateClick(wxCommandEvent& event)
 
 void SolarSysToolWin::OnExposureChanged(wxSpinDoubleEvent& event)
 {
-    int expMsec = m_ExposureCtrl->GetValue();
-    expMsec = wxMin(expMsec, PT_CAMERA_EXPOSURE_MAX);
-    expMsec = wxMax(expMsec, PT_CAMERA_EXPOSURE_MIN);
+    int expMsec = wxClip(m_ExposureCtrl->GetValue(), (int) SsgCameraDefaultSettings::CAMERA_EXPOSURE_MIN,
+                         (int) SsgCameraDefaultSettings::CAMERA_EXPOSURE_MAX);
     pFrame->SetExposureDuration(expMsec, true);
 }
 
@@ -989,9 +996,10 @@ void SolarSysToolWin::OnGainChanged(wxSpinDoubleEvent& event)
 void SolarSysToolWin::OnEdgeThresholdChanged(wxCommandEvent& event)
 {
     int highThreshold = event.GetInt();
-    highThreshold = wxClip(highThreshold, PT_THRESHOLD_MIN, PT_HIGH_THRESHOLD_MAX);
+    highThreshold =
+        wxClip(highThreshold, (int) SsgDefaultSettings::MIN_CONTOUR_THRESHOLD, (int) SsgDefaultSettings::MAX_CONTOUR_THRESHOLD);
     m_solarSystemObj->SetContourEdgeThresholds(highThreshold);
-    int lowThreshold = wxMax(highThreshold / 2, PT_THRESHOLD_MIN);
+    int lowThreshold = wxMax(highThreshold / 2, (int) SsgDefaultSettings::MIN_CONTOUR_THRESHOLD);
     pFrame->NotifyGuidingParam("SolarSys: contour threshold", highThreshold);
 }
 
@@ -1090,21 +1098,8 @@ void SolarSysToolWin::OnClose(wxCloseEvent& evt)
 
 void SolarSysToolWin::OnCloseButton(wxCommandEvent& event)
 {
-    // Reset all to defaults
-    if (wxGetKeyState(WXK_ALT))
-    {
-        m_solarSystemObj->SetMinRadius(PT_MIN_RADIUS_DEFAULT);
-        m_solarSystemObj->SetMaxRadius(PT_MAX_RADIUS_DEFAULT);
-        m_solarSystemObj->SetContourEdgeThresholds(PT_HIGH_THRESHOLD_DEFAULT);
-
-        m_minDiameter->SetValue(2.0 * m_solarSystemObj->GetMinRadius());
-        m_maxDiameter->SetValue(2.0 * m_solarSystemObj->GetMaxRadius());
-        m_contourEdgeThresholdSlider->SetValue(m_solarSystemObj->GetHighThreshold());
-    }
-    else
-    {
-        pFrame->SetSolarSystemMode(false);
-    }
+    // pFrame will coordinate switching between image windows and guider instances
+    pFrame->SetSolarSystemMode(false);
 }
 
 // Based on notification from MyFrame that a camera-related property has been changed
@@ -1114,8 +1109,8 @@ void SolarSysToolWin::SyncCameraExposure()
     bool auto_exp;
     if (!pFrame->GetExposureInfo(&exposureMsec, &auto_exp))
     {
-        exposureMsec = wxMax(exposureMsec, PT_CAMERA_EXPOSURE_MIN);
-        exposureMsec = wxMin(exposureMsec, PT_CAMERA_EXPOSURE_MAX);
+        exposureMsec = wxMax(exposureMsec, (double) SsgCameraDefaultSettings::CAMERA_EXPOSURE_MIN);
+        exposureMsec = wxMin(exposureMsec, (double) SsgCameraDefaultSettings::CAMERA_EXPOSURE_MAX);
         pFrame->SetExposureDuration(exposureMsec, true);
     }
     else

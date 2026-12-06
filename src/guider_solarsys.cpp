@@ -166,8 +166,7 @@ bool GuiderSolarSys::AutoSelect(const wxRect& roi)
         pFrame->StatusMsg(wxString::Format(_("Auto-selected disk at (%.1f, %.1f)"), m_primaryStar.X, m_primaryStar.Y));
         pFrame->UpdateStatusBarBlobInfo(m_SolarSystemObject->GetLastCentroidResult());
         pFrame->pProfile->UpdateData(image, m_primaryStar.X, m_primaryStar.Y);
-        wxString msg;
-        m_SolarSystemObject->GetDetectionStatus(msg);
+        wxString msg = m_SolarSystemObject->GetDetectionStatus();
         SsgTool::UpdateToolStatus(msg);
     }
     catch (const wxString& Msg)
@@ -295,8 +294,7 @@ bool GuiderSolarSys::UpdateCurrentPosition(const usImage *pImage, GuiderOffset *
         // Show SSO position after successful detection
         if (GetState() != STATE_GUIDING)
         {
-            wxString statusMsg;
-            m_SolarSystemObject->GetDetectionStatus(statusMsg);
+            wxString statusMsg = m_SolarSystemObject->GetDetectionStatus();
             pFrame->StatusMsg(statusMsg);
         }
     }

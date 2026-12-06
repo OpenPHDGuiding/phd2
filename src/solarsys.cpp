@@ -2,9 +2,9 @@
  *  solarsys.cpp
  *  PHD Guiding
  *
- *  Solar system detection extensions created by Leo Shatz,
+ *  Solar system detection capabilities created by Leo Shatz,
  *  extended by Bruce Waddington
- *  Copyright (c) 2023-2024 PHD2 Developers
+ *  Copyright (c) 2023-2026 PHD2 Developers
  *  All rights reserved.
  *
  *  This source code is distributed under the following "BSD" license
@@ -103,14 +103,12 @@ SolarSystemObject::SolarSystemObject()
 
     // Remove the alert dialog setting for pausing SSG detection
     pConfig->Global.DeleteEntry(PauseSsgDetectionAlertEnabledKey());
-    m_preProcessedImage = new usImage(); // so we always have one
     m_distanceStats = new DescriptiveStats();
     m_retryingFind = false;
 }
 
 SolarSystemObject::~SolarSystemObject()
 {
-    delete m_preProcessedImage;
     delete m_distanceStats;
 }
 
@@ -147,12 +145,12 @@ void SolarSystemObject::ToggleSharpness()
 
 void SolarSystemObject::InitializeDetectionParams()
 {
-    m_paramMinRadius = PT_MIN_RADIUS_DEFAULT;
-    m_paramMaxRadius = PT_MAX_RADIUS_DEFAULT;
-    m_paramLowThreshold = PT_HIGH_THRESHOLD_DEFAULT / 2;
-    m_paramHighThreshold = PT_HIGH_THRESHOLD_DEFAULT;
-    m_paramMinBlobDiameter = PT_MIN_BLOB_DIAMETER_DEFAULT;
-    m_paramMaxBlobDiameter = PT_MAX_BLOB_DIAMETER_DEFAULT;
+    m_paramMinRadius = (double) SsgDefaultSettings::MIN_RADIUS_DEFAULT;
+    m_paramMaxRadius = (double) SsgDefaultSettings::MAX_RADIUS_DEFAULT;
+    m_paramLowThreshold = (double) SsgDefaultSettings::CONTOUR_THRESHOLD_DEFAULT / 2;
+    m_paramHighThreshold = (double) SsgDefaultSettings::CONTOUR_THRESHOLD_DEFAULT;
+    m_paramMinBlobDiameter = (double) SsgDefaultSettings::MIN_BLOB_DIAMETER_DEFAULT;
+    m_paramMaxBlobDiameter = (double) SsgDefaultSettings::MAX_BLOB_DIAMETER_DEFAULT;
 }
 
 void SolarSystemObject::SetDetectionMode(DetectionModes mode)
@@ -174,6 +172,7 @@ void SolarSystemObject::SetMaxBlobDiameter(double val)
     Debug.Write(wxString::Format("SSG: Param BlobMaxDiameter set to %0.1f\n", val));
 }
 
+// Inversion option is needed for blob detection to work at all in eclipse conditions
 void SolarSystemObject::SetBlobInversion(bool val)
 {
     m_paramInvertBlob = val;
@@ -266,7 +265,7 @@ double SolarSystemObject::CalcSharpness(const Mat& FullFrame, const Point2f& cli
         meanSignal = cv::mean(focusRoi);
         scaleFactor = meanSignal[0] ? (65536.0 / 256) / meanSignal[0] : 1.0;
 
-        // For failed auto selected star use entire frame for sharpness calculation
+        // For failed auto selected disk use entire frame for sharpness calculation
         FullFrame.convertTo(focusRoi, CV_32F, scaleFactor);
         return ComputeSobelSharpness(focusRoi);
     }
@@ -287,12 +286,12 @@ double SolarSystemObject::CalcSharpness(const Mat& FullFrame, const Point2f& cli
 }
 
 // Get current detection status, independent of detection mode
-void SolarSystemObject::GetDetectionStatus(wxString& statusMsg)
+wxString SolarSystemObject::GetDetectionStatus()
 {
-    statusMsg = wxString::Format(_("Disk at (%.1f, %.1f) diameter=%d"), m_center_x, m_center_y, 2 * m_radius);
+    return wxString::Format(_("Disk at (%.1f, %.1f) diameter=%d"), m_center_x, m_center_y, 2 * m_radius);
 }
 
-// Update state used to visualize internally detected features
+// Update state used to visualize internally detected features (contours and bounding circles)
 void SolarSystemObject::ShowVisualElements(bool state)
 {
     m_syncLock.Lock();
@@ -302,7 +301,7 @@ void SolarSystemObject::ShowVisualElements(bool state)
 }
 
 // Helper for visualizing detection diameters and internal features
-void SolarSystemObject::VisualHelper(wxDC& dc, Star primaryStar, double scaleFactor)
+void SolarSystemObject::VisualHelper(wxDC& dc, const Star& diskObject, double scaleFactor)
 {
     // Do nothing if no visual elements are enabled
     if (!m_showMinMaxDiameters && !VisualElementsEnabled())
@@ -322,7 +321,7 @@ void SolarSystemObject::VisualHelper(wxDC& dc, Star primaryStar, double scaleFac
         m_syncLock.Lock();
 
         // Draw contour points in blob mode
-        if (m_detectionMode != DetectionModes::modeContours && m_blobContour.size() > 0)
+        if (m_detectionMode == DetectionModes::modeBlob && m_blobContour.size() > 1)
         {
             if (!m_roiActive) // For some reason SimpleBlobDetector::getBlobContours() doesn't return reliable results with roi
                               // active
@@ -359,8 +358,8 @@ void SolarSystemObject::VisualHelper(wxDC& dc, Star primaryStar, double scaleFac
             const wxString labelTextMax("max diameter");
             if (m_detected)
             {
-                x = int(primaryStar.X * scaleFactor + 0.5);
-                y = int(primaryStar.Y * scaleFactor + 0.5);
+                x = int(diskObject.X * scaleFactor + 0.5);
+                y = int(diskObject.Y * scaleFactor + 0.5);
             }
             else if (m_clicked_x != 0 && m_clicked_y != 0)
             {
@@ -414,7 +413,7 @@ void SolarSystemObject::VisualHelper(wxDC& dc, Star primaryStar, double scaleFac
     }
 }
 
-void SolarSystemObject::CalcLineParams(CircleDescriptor p1, CircleDescriptor p2)
+void SolarSystemObject::CalcLineParams(const CircleDescriptor& p1, const CircleDescriptor& p2)
 {
     float dx = p1.x - p2.x;
     float dy = p1.y - p2.y;
@@ -465,7 +464,7 @@ static float CalcContourScore(float *radius, Point2f pointToMeasure, const std::
         }
     }
 
-    // Note: calculating histogram on 0-sized data can crash the application.
+    // Note: calculating histogram on 0-sized data can create a crash.
     // Reject small sets of points as they usually aren't related to the features
     // we are looking for.
     if (distances.size() < 16)
@@ -506,6 +505,7 @@ static float CalcContourScore(float *radius, Point2f pointToMeasure, const std::
     return scorePoints / diskContour.size();
 }
 
+// In contour mode, evaluation of candidate contours is multi-threaded
 class AsyncCalcScoreThread : public wxThread
 {
 public:
@@ -525,7 +525,7 @@ public:
     {
         radius = 0;
     }
-    // A thread function to run HoughCircles method
+    // A thread function to run HoughCircles method. Contour mode is looking for circular objects
     wxThread::ExitCode Entry()
     {
         for (const Point2f& point : points)
@@ -543,7 +543,7 @@ public:
     }
 };
 
-/* Find best circle candidate for contour-based detection */
+// Find best circle candidate for contour-based detection
 int SolarSystemObject::RefineDiskCenter(float *bestScore, CircleDescriptor *diskCenter, const std::vector<Point2f>& diskContour,
                                         int minRadius, int maxRadius, float searchRadius, float resolution)
 {
@@ -679,7 +679,7 @@ float SolarSystemObject::FindContourCenter(CircleDescriptor *diskCenter, CircleD
     }
 
     // Find local maxima point closer to center of mass,
-    // this will help not to select center of the dark disk
+    // this will help not to select center of a dark disk
     int bestIndex = 0;
     float bestCenterOfMassDistance = 999999;
     Point2f centroid = { float(mu->m10 / mu->m00), float(mu->m01 / mu->m00) };
@@ -914,7 +914,7 @@ bool SolarSystemObject::FindContoursCentroid(const Mat img8, bool roiActive, con
 }
 
 // Handle retries for blob-based detection.  If the object isn't found, decrease the MinBlobDiameter property
-// in small steps until the object is found or until 50 attempts have been made.  BlobDiameter steps start at
+// in small steps until the object is found or until 50 attempts have been made.  MinBlobDiameter steps start at
 // 80% of the MaxBlobDiameter. All attempts are repeated on the same image
 bool SolarSystemObject::RetryBlobDetection(Mat img8, int roiX, int roiY, CentroidResult *centroidInfo,
                                            std::vector<cv::Point> *blobContour)
@@ -942,8 +942,7 @@ bool SolarSystemObject::RetryBlobDetection(Mat img8, int roiX, int roiY, Centroi
                                          m_center_x, m_center_x, (int) m_paramMinBlobDiameter));
             if (retryCount > 0)
             {
-                wxString msg;
-                GetDetectionStatus(msg);
+                wxString msg = GetDetectionStatus();
                 pFrame->StatusMsg(msg);
                 SsgTool::UpdateToolStatus(msg);
             }
@@ -1020,6 +1019,7 @@ bool SolarSystemObject::FindBlobCentroid(Mat img8, int roiX, int roiY, CentroidR
     blobContour->clear();
     detector->detect(preppedMat, keypoints);
     centroidInfo->mode = DetectionModes::modeBlob;
+    // The returned contour is used only for display purposes when the user has chosen to look at them
     if (keypoints.size() > 0)
     {
         centroidInfo->centroidX = keypoints[0].pt.x + roiX;
@@ -1118,6 +1118,8 @@ bool SolarSystemObject::FindDisk(const usImage *image, bool autoSelect, Star *pD
                     double meanV = m_distanceStats->GetMean();
                     if (!m_retryingFind && distance >= 2.0 * thresh)
                     {
+                        // For a large excursion, quickly take another exposure to help suppress seeing effects.  The long
+                        // guiding cadence is avoided so the 2nd exposure is essentially free in terms of elapsed time
                         SuspendGuiderCadence();
                         Debug.Write(wxString::Format("SSG: resampling after large excursion, dist: %0.1f, thresh: %0.1f\n",
                                                      distance, thresh));
@@ -1372,7 +1374,7 @@ bool SolarSystemObject::FindSolarSystemObject(const usImage *pImage, bool autoSe
     }
 
     //
-    // Make sure to use 8-bit gray image for feature detection
+    // Make sure to use 8-bit grayscale image for feature detection
     // pImage always has 16-bit pixels, but depending on camera bpp
     // we should properly scale the image.
     Mat img8;

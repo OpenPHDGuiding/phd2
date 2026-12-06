@@ -40,6 +40,21 @@
 #include <opencv2/highgui.hpp>
 #include <opencv2/imgproc.hpp>
 
+// Default solar system object detection parameters values used to initialize UI and prevent
+// uninitialized variable problems
+enum class SsgDefaultSettings
+{
+    MIN_RADIUS = 1,
+    MIN_RADIUS_DEFAULT = 100,
+    MAX_RADIUS = 2000,
+    MAX_RADIUS_DEFAULT = 1000,
+    MIN_BLOB_DIAMETER_DEFAULT = 50,
+    MAX_BLOB_DIAMETER_DEFAULT = 600,
+    MAX_CONTOUR_THRESHOLD = 500,
+    MIN_CONTOUR_THRESHOLD = 5,
+    CONTOUR_THRESHOLD_DEFAULT = 200,
+};
+
 enum DetectionModes
 {
     modeBlob = 1,
@@ -59,7 +74,6 @@ private:
     // Solar system object guiding parameters
     bool m_paramDetectionPaused;
     bool m_paramRoiEnabled;
-    usImage *m_preProcessedImage;
     double m_paramMinRadius;
     double m_paramMaxRadius;
     int m_paramLowThreshold;
@@ -137,7 +151,7 @@ public:
     wxString GetHfdLabel();
     bool IsPixelMetrics();
     void ToggleSharpness();
-    void GetDetectionStatus(wxString& statusMsg);
+    wxString GetDetectionStatus();
     CentroidResult GetLastCentroidResult() { return m_lastCentroidResult; }
 
     DetectionModes GetDetectionMode() { return m_detectionMode; }
@@ -179,7 +193,7 @@ public:
 
     // Displaying visual aid for solar system object parameter tuning
     bool m_showMinMaxDiameters;
-    void VisualHelper(wxDC& dc, Star primaryStar, double scaleFactor);
+    void VisualHelper(wxDC& dc, const Star& diskObject, double scaleFactor);
     void InitializeDetectionParams();
 
 private:
@@ -209,7 +223,7 @@ private:
 private:
     double ComputeSobelSharpness(const cv::Mat& img);
     double CalcSharpness(const cv::Mat& FullFrame, const cv::Point2f& clickedPoint, bool detectionResult);
-    void CalcLineParams(CircleDescriptor p1, CircleDescriptor p2);
+    void CalcLineParams(const CircleDescriptor& p1, const CircleDescriptor& p2);
     int RefineDiskCenter(float *bestScore, CircleDescriptor *diskCenter, const std::vector<cv::Point2f>& diskContour,
                          int minRadius, int maxRadius, float searchRadius, float resolution = 1.0);
     float FindContourCenter(CircleDescriptor *diskCenter, CircleDescriptor *smallestCircle,

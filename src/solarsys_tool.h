@@ -37,21 +37,11 @@
 #define SSG_TOOL_INCLUDED
 
 // Default solar system object detection parameters values
-#define PT_MIN_RADIUS_DEFAULT 100
-#define PT_MIN_BLOB_DIAMETER_DEFAULT 50
-#define PT_MAX_BLOB_DIAMETER_DEFAULT 400
-#define PT_BLOB_THRESHOLD_DEFAULT 50
-#define PT_MAX_RADIUS_DEFAULT 200
-#define PT_RADIUS_MIN 1
-#define PT_RADIUS_MAX 2000
-
-#define PT_HIGH_THRESHOLD_DEFAULT 200
-#define PT_THRESHOLD_MIN 1
-#define PT_HIGH_THRESHOLD_MAX 500
-#define PT_LOW_THRESHOLD_MAX 200
-
-#define PT_CAMERA_EXPOSURE_MIN 1
-#define PT_CAMERA_EXPOSURE_MAX 30000
+enum class SsgCameraDefaultSettings
+{
+    CAMERA_EXPOSURE_MIN = 1,
+    CAMERA_EXPOSURE_MAX = 30000
+};
 
 static inline wxString PauseSsgDetectionAlertEnabledKey()
 {
