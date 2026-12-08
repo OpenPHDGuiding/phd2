@@ -80,6 +80,7 @@ private:
     int m_paramHighThreshold;
     bool m_paramShowFeatures;
     bool m_paramResamplingEnabled;
+    DetectionModes m_paramDetectionMode;
 
     bool m_showVisualElements;
     bool m_prevCaptureActive;
@@ -99,7 +100,6 @@ private:
     CentroidResult m_lastCentroidResult;
     int m_frameWidth;
     int m_frameHeight;
-    DetectionModes m_detectionMode;
     int m_guiderCadence;
 
     DescriptiveStats *m_distanceStats;
@@ -152,42 +152,42 @@ public:
     bool IsPixelMetrics();
     void ToggleSharpness();
     wxString GetDetectionStatus();
-    CentroidResult GetLastCentroidResult() { return m_lastCentroidResult; }
+    CentroidResult GetLastCentroidResult() const;
 
-    DetectionModes GetDetectionMode() { return m_detectionMode; }
+    DetectionModes GetDetectionMode() const;
     void SetDetectionMode(DetectionModes mode);
-    bool GetDetectionPausedState() { return m_paramDetectionPaused; }
+    bool GetDetectionPausedState() const;
     void SetDetectionPausedState(bool paused);
-    double GetMinBlobDiameter() { return m_paramMinBlobDiameter; }
-    double GetMaxBlobDiameter() { return m_paramMaxBlobDiameter; }
+    double GetMinBlobDiameter() const;
+    double GetMaxBlobDiameter() const;
     void SetMinBlobDiameter(double val);
     void SetMaxBlobDiameter(double val);
     void SetBlobInversion(bool val);
     void SetMinRadius(double val);
-    double GetMinRadius() { return m_paramMinRadius; }
+    double GetMinRadius() const;
     void SetMaxRadius(double val);
-    double GetMaxRadius() { return m_paramMaxRadius; }
+    double GetMaxRadius() const;
     void RefreshMinMaxDiameters();
-    bool GetRoiEnableState() { return m_paramRoiEnabled; }
+    bool GetRoiEnableState() const;
     void SetRoiEnableState(bool enabled);
-    int GetLowThreshold() { return m_paramLowThreshold; }
+    int GetLowThreshold() const;
     void SetContourEdgeThresholds(double highValue);
-    int GetHighThreshold() { return m_paramHighThreshold; }
-    int GetGuiderCadence() { return m_paramGuiderCadence; }
+    int GetHighThreshold() const;
+    int GetGuiderCadence() const;
     void SetGuiderCadence(int cadenceMS);
     void SuspendGuiderCadence();
     void ResumeGuiderCadence();
-    bool GetResamplingEnabled() { return m_paramResamplingEnabled; }
+    bool GetResamplingEnabled() const;
     void SetResamplingEnabled(bool Enabled);
-    bool GetRetriesEnabled() { return m_paramRetriesEnabled; }
+    bool GetRetriesEnabled() const;
     void SetRetriesEnabled(bool val);
-    bool GetRetriesAutofindOnly() { return m_paramRetryAutofindsOnly; }
+    bool GetRetriesAutofindOnly() const;
     void SetRetriesAutofindOnly(bool val);
-    wxString GetStatusMessage() { return m_statusMsg; }
+    wxString GetStatusMessage() const;
     void ResetDetectionCounter();
 
     void ShowVisualElements(bool state);
-    bool VisualElementsEnabled() { return m_showVisualElements; }
+    bool GetVisualElementsEnabled() const;
     void ShowFeatures(bool state);
     void ResetGuidedDetectionStats();
 
@@ -237,7 +237,74 @@ private:
                             std::vector<cv::Point> *blobContour);
 };
 
-// Inline function definitions for simple ops
+// Inline function definitions for basic get/set properties of SSO
+inline CentroidResult SolarSystemObject::GetLastCentroidResult() const
+{
+    return m_lastCentroidResult;
+}
+inline DetectionModes SolarSystemObject::GetDetectionMode() const
+{
+    return m_paramDetectionMode;
+}
+inline bool SolarSystemObject::GetDetectionPausedState() const
+{
+    return m_paramDetectionPaused;
+}
+
+inline double SolarSystemObject::GetMinBlobDiameter() const
+{
+    return m_paramMinBlobDiameter;
+}
+inline double SolarSystemObject::GetMaxBlobDiameter() const
+{
+    return m_paramMaxBlobDiameter;
+}
+inline double SolarSystemObject::GetMinRadius() const
+{
+    return m_paramMinRadius;
+}
+inline double SolarSystemObject::GetMaxRadius() const
+{
+    return m_paramMaxRadius;
+}
+inline bool SolarSystemObject::GetRoiEnableState() const
+{
+    return m_paramRoiEnabled;
+}
+inline int SolarSystemObject::GetLowThreshold() const
+{
+    return m_paramLowThreshold;
+}
+inline int SolarSystemObject::GetHighThreshold() const
+{
+    return m_paramHighThreshold;
+}
+inline int SolarSystemObject::GetGuiderCadence() const
+{
+    return m_paramGuiderCadence;
+}
+inline bool SolarSystemObject::GetResamplingEnabled() const
+{
+    return m_paramResamplingEnabled;
+}
+inline bool SolarSystemObject::GetRetriesEnabled() const
+{
+    return m_paramRetriesEnabled;
+}
+inline bool SolarSystemObject::GetRetriesAutofindOnly() const
+{
+    return m_paramRetryAutofindsOnly;
+}
+
+inline wxString SolarSystemObject::GetStatusMessage() const
+{
+    return m_statusMsg;
+}
+inline bool SolarSystemObject::GetVisualElementsEnabled() const
+{
+    return m_showVisualElements;
+}
+
 inline void SolarSystemObject::SetRetriesEnabled(bool val)
 {
     m_paramRetriesEnabled = val;

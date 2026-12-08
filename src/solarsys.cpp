@@ -155,7 +155,7 @@ void SolarSystemObject::InitializeDetectionParams()
 
 void SolarSystemObject::SetDetectionMode(DetectionModes mode)
 {
-    m_detectionMode = mode;
+    m_paramDetectionMode = mode;
     Debug.Write(
         wxString::Format("SSG: Param DetectionMode set to %s\n", mode == DetectionModes::modeBlob ? "Blob" : "Contour"));
 }
@@ -304,7 +304,7 @@ void SolarSystemObject::ShowVisualElements(bool state)
 void SolarSystemObject::VisualHelper(wxDC& dc, const Star& diskObject, double scaleFactor)
 {
     // Do nothing if no visual elements are enabled
-    if (!m_showMinMaxDiameters && !VisualElementsEnabled())
+    if (!m_showMinMaxDiameters && !GetVisualElementsEnabled())
         return;
 
     // Clip drawing region to displayed image frame
@@ -316,12 +316,12 @@ void SolarSystemObject::VisualHelper(wxDC& dc, const Star& diskObject, double sc
     dc.SetBrush(*wxTRANSPARENT_BRUSH);
 
     // Display internally detected elements (if enabled in UI)
-    if (VisualElementsEnabled())
+    if (GetVisualElementsEnabled())
     {
         m_syncLock.Lock();
 
         // Draw contour points in blob mode
-        if (m_detectionMode == DetectionModes::modeBlob && m_blobContour.size() > 1)
+        if (m_paramDetectionMode == DetectionModes::modeBlob && m_blobContour.size() > 1)
         {
             if (!m_roiActive) // For some reason SimpleBlobDetector::getBlobContours() doesn't return reliable results with roi
                               // active
@@ -374,7 +374,7 @@ void SolarSystemObject::VisualHelper(wxDC& dc, const Star& diskObject, double sc
             int radius = int(m_radius * scaleFactor + 0.5);
             float minRadius;
             float maxRadius;
-            if (m_detectionMode == DetectionModes::modeBlob)
+            if (m_paramDetectionMode == DetectionModes::modeBlob)
             {
                 minRadius = (m_paramMinBlobDiameter / 2.0) * scaleFactor;
                 maxRadius = (m_paramMaxBlobDiameter / 2.0) * scaleFactor;
@@ -1305,7 +1305,7 @@ bool SolarSystemObject::FindSolarSystemObject(const usImage *pImage, bool autoSe
     // Use ROI for CPU time optimization
     bool roiActive = false;
     int maxRadius;
-    if (m_detectionMode == DetectionModes::modeBlob)
+    if (m_paramDetectionMode == DetectionModes::modeBlob)
     {
         maxRadius = (int) m_paramMaxBlobDiameter / 2.0;
     }
@@ -1394,7 +1394,7 @@ bool SolarSystemObject::FindSolarSystemObject(const usImage *pImage, bool autoSe
     {
         // Find object depending on the selected detection mode
         // Object centers are in absolute sensor coordinates regardless of ROI use
-        if (m_detectionMode == DetectionModes::modeBlob)
+        if (m_paramDetectionMode == DetectionModes::modeBlob)
         {
             bool autoRetry = false;
             if (m_paramRetriesEnabled)
@@ -1434,7 +1434,7 @@ bool SolarSystemObject::FindSolarSystemObject(const usImage *pImage, bool autoSe
             SsgTool::UpdateCentroidInfoStats(m_lastCentroidResult.centroidX, m_lastCentroidResult.centroidY, m_radius);
         }
         // For use by visual aid for parameter tuning
-        if (VisualElementsEnabled())
+        if (GetVisualElementsEnabled())
         {
             m_syncLock.Lock();
             m_roiRect = roiRect;
