@@ -430,7 +430,7 @@ inline static void DrawBox(SolarSystemObject *ssoHelper, wxDC& dc, const PHD_Poi
     if (ssoHelper->m_detected)
     {
         // Show large bounding circle if both bounding circles not already shown
-        if (!ssoHelper->m_showMinMaxDiameters)
+        if (!ssoHelper->GetShowMinMaxDiameters())
         {
             int x = int(disk.X * scale + 0.5);
             int y = int(disk.Y * scale + 0.5);

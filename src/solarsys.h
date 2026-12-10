@@ -78,11 +78,10 @@ private:
     double m_paramMaxRadius;
     int m_paramLowThreshold;
     int m_paramHighThreshold;
-    bool m_paramShowFeatures;
     bool m_paramResamplingEnabled;
     DetectionModes m_paramDetectionMode;
-
-    bool m_showVisualElements;
+    bool m_paramShowContours;
+    bool m_paramShowMinMaxDiameters;
     bool m_prevCaptureActive;
     bool m_measuringSharpnessMode;
     bool m_unknownHFD;
@@ -109,13 +108,10 @@ private:
     bool m_retryingFind;
     int m_lostTargetEvents;
     int m_totalGuidedSamples; // Used on tool stats tab for resampling activity
-
-private:
     wxString m_statusMsg;
 
     float m_center_x;
     float m_center_y;
-
     int m_searchRegion;
     float m_prevSearchRegion;
     double m_paramMinBlobDiameter;
@@ -126,8 +122,6 @@ private:
     bool m_paramRetryAutofindsOnly;
     int m_savedGuiderCadence;
     int m_detectionCounter;
-    bool m_simulationZeroOffset;
-    bool m_cameraSimulationRefPointValid;
 
 public:
     // Public members used for rendering in GuiderSolarSys or StarProfile
@@ -145,7 +139,7 @@ public:
 
     bool FindDisk(const usImage *image, bool autoSelect, Star *pDisk);
     //  Calculate SNR, peak value and mass of a solar system object
-    double CalcDiskMetrics(const usImage *pImg, int center_x, int center_y, int radius, int annulusWidth, Star *pDisk);
+    double CalcDiskMetrics(const usImage *pImg, int center_x, int center_y, int radius, int annulusWidth, Star *pDisk) const;
     bool FindSolarSystemObject(const usImage *pImage, bool autoSelect);
     double GetHFD();
     wxString GetHfdLabel();
@@ -159,20 +153,20 @@ public:
     bool GetDetectionPausedState() const;
     void SetDetectionPausedState(bool paused);
     double GetMinBlobDiameter() const;
-    double GetMaxBlobDiameter() const;
     void SetMinBlobDiameter(double val);
+    double GetMaxBlobDiameter() const;
     void SetMaxBlobDiameter(double val);
     void SetBlobInversion(bool val);
-    void SetMinRadius(double val);
-    double GetMinRadius() const;
-    void SetMaxRadius(double val);
-    double GetMaxRadius() const;
+    double GetMinCntrRadius() const;
+    void SetMinCntrRadius(double val);
+    double GetMaxCntrRadius() const;
+    void SetMaxCntrRadius(double val);
     void RefreshMinMaxDiameters();
     bool GetRoiEnableState() const;
     void SetRoiEnableState(bool enabled);
-    int GetLowThreshold() const;
-    void SetContourEdgeThresholds(double highValue);
-    int GetHighThreshold() const;
+    int GetLowCntrThreshold() const;
+    void SetContourEdgeThresholds(double highValue); // Low set to High/2
+    int GetHighCntrThreshold() const;
     int GetGuiderCadence() const;
     void SetGuiderCadence(int cadenceMS);
     void SuspendGuiderCadence();
@@ -184,15 +178,16 @@ public:
     bool GetRetriesAutofindOnly() const;
     void SetRetriesAutofindOnly(bool val);
     wxString GetStatusMessage() const;
-    void ResetDetectionCounter();
+    void SetStatusMessage(wxString Msg);
+    bool GetShowContours() const;
+    void SetShowContours(bool state);
+    bool GetShowMinMaxDiameters() const;
+    void SetShowMinMaxDiameters(bool state);
 
-    void ShowVisualElements(bool state);
-    bool GetVisualElementsEnabled() const;
-    void ShowFeatures(bool state);
+    void ResetDetectionCounter();
     void ResetGuidedDetectionStats();
 
     // Displaying visual aid for solar system object parameter tuning
-    bool m_showMinMaxDiameters;
     void VisualHelper(wxDC& dc, const Star& diskObject, double scaleFactor);
     void InitializeDetectionParams();
 
@@ -221,18 +216,19 @@ private:
     } WeightedCircle;
 
 private:
-    double ComputeSobelSharpness(const cv::Mat& img);
-    double CalcSharpness(const cv::Mat& FullFrame, const cv::Point2f& clickedPoint, bool detectionResult);
-    void CalcLineParams(const CircleDescriptor& p1, const CircleDescriptor& p2);
+    double ComputeSobelSharpness(const cv::Mat& img) const;
+    double CalcSharpness(const cv::Mat& FullFrame, const cv::Point2f& clickedPoint, bool detectionResult) const;
+    void CalcLineParams(const CircleDescriptor& p1, const CircleDescriptor& p2, LineParameters *lineParameters) const;
     int RefineDiskCenter(float *bestScore, CircleDescriptor *diskCenter, const std::vector<cv::Point2f>& diskContour,
-                         int minRadius, int maxRadius, float searchRadius, float resolution = 1.0);
+                         int minRadius, int maxRadius, float searchRadius, float resolution = 1.0) const;
     float FindContourCenter(CircleDescriptor *diskCenter, CircleDescriptor *smallestCircle,
-                            std::vector<cv::Point2f> *bestContourVector, cv::Moments *mu, int minRadius, int maxRadius);
+                            std::vector<cv::Point2f> *bestContourVector, cv::Moments *mu, int minRadius, int maxRadius) const;
     void FindCenters(const std::vector<cv::Point>& contour, CircleDescriptor *bestCentroid, CircleDescriptor *smallestCircle,
                      std::vector<cv::Point2f> *bestContour, cv::Moments *mu, int minRadius, int maxRadius);
     bool FindContoursCentroid(const cv::Mat img8, bool roiActive, const cv::Point2f& clickedPoint, const cv::Rect& roiRect,
-                              bool activeRoiLimits, float distanceRoiMax, CentroidResult *rslt);
-    bool FindBlobCentroid(cv::Mat img8, int roiX, int roiY, CentroidResult *rslt, std::vector<cv::Point> *blobContour);
+                              bool activeRoiLimits, float distanceRoiMax, CentroidResult *rslt,
+                              std::vector<cv::Point2f> *SelectedDiskContour);
+    bool FindBlobCentroid(cv::Mat img8, int roiX, int roiY, CentroidResult *rslt, std::vector<cv::Point> *blobContour) const;
     bool RetryBlobDetection(cv::Mat img8, int roiX, int roiY, CentroidResult *centroidInfo,
                             std::vector<cv::Point> *blobContour);
 };
@@ -259,11 +255,11 @@ inline double SolarSystemObject::GetMaxBlobDiameter() const
 {
     return m_paramMaxBlobDiameter;
 }
-inline double SolarSystemObject::GetMinRadius() const
+inline double SolarSystemObject::GetMinCntrRadius() const
 {
     return m_paramMinRadius;
 }
-inline double SolarSystemObject::GetMaxRadius() const
+inline double SolarSystemObject::GetMaxCntrRadius() const
 {
     return m_paramMaxRadius;
 }
@@ -271,11 +267,11 @@ inline bool SolarSystemObject::GetRoiEnableState() const
 {
     return m_paramRoiEnabled;
 }
-inline int SolarSystemObject::GetLowThreshold() const
+inline int SolarSystemObject::GetLowCntrThreshold() const
 {
     return m_paramLowThreshold;
 }
-inline int SolarSystemObject::GetHighThreshold() const
+inline int SolarSystemObject::GetHighCntrThreshold() const
 {
     return m_paramHighThreshold;
 }
@@ -300,9 +296,9 @@ inline wxString SolarSystemObject::GetStatusMessage() const
 {
     return m_statusMsg;
 }
-inline bool SolarSystemObject::GetVisualElementsEnabled() const
+inline bool SolarSystemObject::GetShowContours() const
 {
-    return m_showVisualElements;
+    return m_paramShowContours;
 }
 
 inline void SolarSystemObject::SetRetriesEnabled(bool val)
@@ -313,10 +309,17 @@ inline void SolarSystemObject::SetRetriesAutofindOnly(bool val)
 {
     m_paramRetryAutofindsOnly = val;
 }
-
+inline bool SolarSystemObject::GetShowMinMaxDiameters() const
+{
+    return m_paramShowMinMaxDiameters;
+}
+inline void SolarSystemObject::SetShowMinMaxDiameters(bool state)
+{
+    m_paramShowMinMaxDiameters = state;
+}
 inline void SolarSystemObject::RefreshMinMaxDiameters()
 {
-    m_showMinMaxDiameters = true;
+    m_paramShowMinMaxDiameters = true;
 }
 inline void SolarSystemObject::SetDetectionPausedState(bool paused)
 {
@@ -338,9 +341,9 @@ inline void SolarSystemObject::ResumeGuiderCadence()
 {
     m_guiderCadence = m_savedGuiderCadence;
 }
-inline void SolarSystemObject::ShowFeatures(bool state)
+inline void SolarSystemObject::SetStatusMessage(wxString Msg)
 {
-    m_paramShowFeatures = state;
+    m_statusMsg = Msg;
 }
 
 #endif // SSG_INCLUDED

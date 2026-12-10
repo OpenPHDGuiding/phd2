@@ -512,8 +512,7 @@ SolarSysToolWin::SolarSysToolWin()
     m_GainCtrl->Bind(wxEVT_SPINCTRLDOUBLE, &SolarSysToolWin::OnGainChanged, this);
     m_CadenceCtrl->Bind(wxEVT_SPINCTRLDOUBLE, &SolarSysToolWin::OnCadenceChanged, this);
 
-    m_solarSystemObj->ShowFeatures(false);
-    m_solarSystemObj->ShowVisualElements(false);
+    m_solarSystemObj->SetShowContours(false);
 
     m_solarSystemObj->SetBlobInversion(false);
     m_RoiCheckBox->SetValue(false);
@@ -596,13 +595,13 @@ void SolarSysToolWin::RestoreContourSearchParameters()
     m_minDiameter->SetValue(2.0 * val);
     wxSpinDoubleEvent evt;
     OnSpinCtrl_minDiameter(evt);
-    m_solarSystemObj->SetMinRadius(val);
+    m_solarSystemObj->SetMinCntrRadius(val);
     ShowAngularSize(2.0 * val, m_minContourDiameterAngle);
 
     val = pConfig->Profile.GetInt("/PlanetTool/MaxRadius", DefaultMaxDiskSize(false) / 2.);
     m_maxDiameter->SetValue(2.0 * val);
     OnSpinCtrl_maxDiameter(evt);
-    m_solarSystemObj->SetMaxRadius(val);
+    m_solarSystemObj->SetMaxCntrRadius(val);
     ShowAngularSize(2.0 * val, m_maxContourDiameterAngle);
 
     val = pConfig->Profile.GetInt("/PlanetTool/Threshold", (int) SsgDefaultSettings::CONTOUR_THRESHOLD_DEFAULT);
@@ -711,7 +710,7 @@ void SolarSysToolWin::OnDetectionModeClick(wxCommandEvent& event)
 void SolarSysToolWin::OnSpinCtrl_minDiameter(wxSpinDoubleEvent& event)
 {
     int v = m_minDiameter->GetValue();
-    m_solarSystemObj->SetMinRadius(v < 1 ? 1 : v / 2.0);
+    m_solarSystemObj->SetMinCntrRadius(v < 1 ? 1 : v / 2.0);
     m_solarSystemObj->RefreshMinMaxDiameters();
     ShowAngularSize(v, m_minContourDiameterAngle);
     pFrame->NotifyGuidingParam("SolarSys: Min contour diameter", v);
@@ -720,7 +719,7 @@ void SolarSysToolWin::OnSpinCtrl_minDiameter(wxSpinDoubleEvent& event)
 void SolarSysToolWin::OnSpinCtrl_maxDiameter(wxSpinDoubleEvent& event)
 {
     int v = m_maxDiameter->GetValue();
-    m_solarSystemObj->SetMaxRadius(v < 1 ? 1 : v / 2.0);
+    m_solarSystemObj->SetMaxCntrRadius(v < 1 ? 1 : v / 2.0);
     m_solarSystemObj->RefreshMinMaxDiameters();
     ShowAngularSize(v, m_maxContourDiameterAngle);
     pFrame->NotifyGuidingParam("SolarSys: Max contour diameter", v);
@@ -867,18 +866,17 @@ void SolarSysToolWin::OnRetriesEnabledClick(wxCommandEvent& event)
 void SolarSysToolWin::OnShowContoursClick(wxCommandEvent& event)
 {
     bool enabled = m_ShowContours->IsChecked();
-    m_solarSystemObj->ShowFeatures(enabled);
     if (enabled)
-        m_solarSystemObj->ShowVisualElements(true);
+        m_solarSystemObj->SetShowContours(true);
     else
-        m_solarSystemObj->ShowVisualElements(false);
+        m_solarSystemObj->SetShowContours(false);
     pFrame->pGuider->Refresh();
     pFrame->pGuider->Update();
 }
 
 void SolarSysToolWin::OnShowDiameters(wxCommandEvent& event)
 {
-    m_solarSystemObj->m_showMinMaxDiameters = m_ShowDiameters->IsChecked();
+    m_solarSystemObj->SetShowMinMaxDiameters(m_ShowDiameters->IsChecked());
 }
 
 void SolarSysToolWin::InitializeTrackingRates(wxString trackingRateName)
@@ -1079,8 +1077,7 @@ void SolarSysToolWin::OnClose(wxCloseEvent& evt)
     }
     else
     {
-        m_solarSystemObj->ShowFeatures(false);
-        m_solarSystemObj->ShowVisualElements(false);
+        m_solarSystemObj->SetShowContours(false);
         pFrame->pGuider->Refresh();
 
         SolarSysToolWin *win = static_cast<SolarSysToolWin *>(this);

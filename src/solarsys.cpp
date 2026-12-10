@@ -79,8 +79,8 @@ SolarSystemObject::SolarSystemObject()
     m_clicked_y = 0;
     m_prevClickedPoint = Point2f(0, 0);
     m_diskContour.clear();
-    m_showVisualElements = false;
-    m_showMinMaxDiameters = false;
+    m_paramShowContours = false;
+    m_paramShowMinMaxDiameters = false;
     m_frameWidth = 0;
     m_frameHeight = 0;
     m_eccentricity = 0;
@@ -179,12 +179,12 @@ void SolarSystemObject::SetBlobInversion(bool val)
     Debug.Write(wxString::Format("SSG: Param BlobInversion set to %s\n", val ? "true" : "false"));
 }
 
-void SolarSystemObject::SetMinRadius(double val)
+void SolarSystemObject::SetMinCntrRadius(double val)
 {
     m_paramMinRadius = val;
     Debug.Write(wxString::Format("SSG: Param ContourMinRadius set to %0.1f\n", val));
 }
-void SolarSystemObject::SetMaxRadius(double val)
+void SolarSystemObject::SetMaxCntrRadius(double val)
 {
     m_paramMaxRadius = val;
     Debug.Write(wxString::Format("SSG: Param ContourMaxRadius set to %0.1f\n", val));
@@ -227,7 +227,7 @@ void SolarSystemObject::ResetGuidedDetectionStats()
 // The Sobel operator can be used to detect edges in an image, which are more
 // pronounced in focused images. You can apply the Sobel operator to the image
 // and calculate the sum or mean of the absolute values of the gradients.
-double SolarSystemObject::ComputeSobelSharpness(const Mat& img)
+double SolarSystemObject::ComputeSobelSharpness(const Mat& img) const
 {
     Mat grad_x, grad_y;
     Sobel(img, grad_x, CV_32F, 1, 0);
@@ -241,7 +241,7 @@ double SolarSystemObject::ComputeSobelSharpness(const Mat& img)
 }
 
 // Calculate focus metrics around the updated tracked position
-double SolarSystemObject::CalcSharpness(const Mat& FullFrame, const Point2f& clickedPoint, bool detectionResult)
+double SolarSystemObject::CalcSharpness(const Mat& FullFrame, const Point2f& clickedPoint, bool detectionResult) const
 {
     double scaleFactor;
     cv::Scalar meanSignal;
@@ -292,11 +292,11 @@ wxString SolarSystemObject::GetDetectionStatus()
 }
 
 // Update state used to visualize internally detected features (contours and bounding circles)
-void SolarSystemObject::ShowVisualElements(bool state)
+void SolarSystemObject::SetShowContours(bool state)
 {
     m_syncLock.Lock();
     m_diskContour.clear();
-    m_showVisualElements = state;
+    m_paramShowContours = state;
     m_syncLock.Unlock();
 }
 
@@ -304,7 +304,7 @@ void SolarSystemObject::ShowVisualElements(bool state)
 void SolarSystemObject::VisualHelper(wxDC& dc, const Star& diskObject, double scaleFactor)
 {
     // Do nothing if no visual elements are enabled
-    if (!m_showMinMaxDiameters && !GetVisualElementsEnabled())
+    if (!m_paramShowMinMaxDiameters && !m_paramShowContours)
         return;
 
     // Clip drawing region to displayed image frame
@@ -316,7 +316,7 @@ void SolarSystemObject::VisualHelper(wxDC& dc, const Star& diskObject, double sc
     dc.SetBrush(*wxTRANSPARENT_BRUSH);
 
     // Display internally detected elements (if enabled in UI)
-    if (GetVisualElementsEnabled())
+    if (GetShowContours())
     {
         m_syncLock.Lock();
 
@@ -348,7 +348,7 @@ void SolarSystemObject::VisualHelper(wxDC& dc, const Star& diskObject, double sc
     dc.DestroyClippingRegion();
 
     // Display min/max diameters for visual feedback
-    if (m_showMinMaxDiameters)
+    if (m_paramShowMinMaxDiameters)
     {
         if (pFrame->CaptureActive && pImg)
         {
@@ -413,34 +413,35 @@ void SolarSystemObject::VisualHelper(wxDC& dc, const Star& diskObject, double sc
     }
 }
 
-void SolarSystemObject::CalcLineParams(const CircleDescriptor& p1, const CircleDescriptor& p2)
+void SolarSystemObject::CalcLineParams(const CircleDescriptor& p1, const CircleDescriptor& p2,
+                                       LineParameters *lineParameters) const
 {
     float dx = p1.x - p2.x;
     float dy = p1.y - p2.y;
     if ((p1.radius == 0) || (p2.radius == 0) || (dx * dx + dy * dy < 3))
     {
-        m_DiameterLineParameters.valid = false;
-        m_DiameterLineParameters.vertical = false;
-        m_DiameterLineParameters.slope = 0;
-        m_DiameterLineParameters.b = 0;
+        lineParameters->valid = false;
+        lineParameters->vertical = false;
+        lineParameters->slope = 0;
+        lineParameters->b = 0;
         return;
     }
     // Check to see if line is vertical
     if (fabs(p1.x - p2.x) < 1)
     {
         // Vertical line, slope is undefined
-        m_DiameterLineParameters.valid = true;
-        m_DiameterLineParameters.vertical = true;
-        m_DiameterLineParameters.slope = std::numeric_limits<double>::infinity();
-        m_DiameterLineParameters.b = 0;
+        lineParameters->valid = true;
+        lineParameters->vertical = true;
+        lineParameters->slope = std::numeric_limits<double>::infinity();
+        lineParameters->b = 0;
     }
     else
     {
         // Calculate slope (m) and y-intercept (b) for a non-vertical line
-        m_DiameterLineParameters.valid = true;
-        m_DiameterLineParameters.vertical = false;
-        m_DiameterLineParameters.slope = (p2.y - p1.y) / (p2.x - p1.x);
-        m_DiameterLineParameters.b = p1.y - (m_DiameterLineParameters.slope * p1.x);
+        lineParameters->valid = true;
+        lineParameters->vertical = false;
+        lineParameters->slope = (p2.y - p1.y) / (p2.x - p1.x);
+        lineParameters->b = p1.y - (lineParameters->slope * p1.x);
     }
 }
 
@@ -545,7 +546,7 @@ public:
 
 // Find best circle candidate for contour-based detection
 int SolarSystemObject::RefineDiskCenter(float *bestScore, CircleDescriptor *diskCenter, const std::vector<Point2f>& diskContour,
-                                        int minRadius, int maxRadius, float searchRadius, float resolution)
+                                        int minRadius, int maxRadius, float searchRadius, float resolution) const
 {
     const int maxWorkloadSize = 256;
     const Point2f center = { diskCenter->x, diskCenter->y };
@@ -619,7 +620,7 @@ int SolarSystemObject::RefineDiskCenter(float *bestScore, CircleDescriptor *disk
 
 // An algorithm to find contour center
 float SolarSystemObject::FindContourCenter(CircleDescriptor *diskCenter, CircleDescriptor *smallestCircle,
-                                           std::vector<Point2f> *diskContour, Moments *mu, int minRadius, int maxRadius)
+                                           std::vector<Point2f> *diskContour, Moments *mu, int minRadius, int maxRadius) const
 {
     float score;
     float maxScore = 0;
@@ -785,7 +786,8 @@ void SolarSystemObject::FindCenters(const std::vector<Point>& contour, CircleDes
 
 // Find disk center using circle matching with contours
 bool SolarSystemObject::FindContoursCentroid(const Mat img8, bool roiActive, const Point2f& clickedPoint, const Rect& roiRect,
-                                             bool activeRoiLimits, float distanceRoiMax, CentroidResult *centroidResult)
+                                             bool activeRoiLimits, float distanceRoiMax, CentroidResult *centroidResult,
+                                             std::vector<cv::Point2f> *SelectedDiskContour)
 {
     int LowThreshold = m_paramLowThreshold;
     int HighThreshold = m_paramHighThreshold;
@@ -816,9 +818,10 @@ bool SolarSystemObject::FindContoursCentroid(const Mat img8, bool roiActive, con
     if (totalPoints > 512 * 1024)
     {
         Debug.Write(wxString::Format("Too many contour points detected (%d)\n", totalPoints));
-        m_statusMsg = _("Too many contour points detected. Please apply pixel binning, "
-                        "enable ROI, or increase the Edge Detection Threshold.");
-        pFrame->Alert(m_statusMsg, wxICON_WARNING);
+        wxString statusMsg = _("Too many contour points detected. Please apply pixel binning, "
+                               "enable ROI, or increase the Edge Detection Threshold.");
+        SetStatusMessage(statusMsg);
+        pFrame->Alert(statusMsg, wxICON_WARNING);
         SsgTool::UpdateContourInfoStats(0, totalPoints);
         return false;
     }
@@ -855,7 +858,7 @@ bool SolarSystemObject::FindContoursCentroid(const Mat img8, bool roiActive, con
         // Look for a point along the line connecting centers of the smallest circle
         // and center of mass which is equidistant from the outmost edge of the
         // contour. Consider this point as the best match for contour central point.
-        CalcLineParams(circle, centroid);
+        CalcLineParams(circle, centroid, &m_DiameterLineParameters);
         float score = FindContourCenter(&diskCenter, &circle, &diskContour, &mu, minRadius, maxRadius);
 
         // When user clicks a point in the main window, discard detected features
@@ -906,7 +909,7 @@ bool SolarSystemObject::FindContoursCentroid(const Mat img8, bool roiActive, con
         centroidResult->centroidX = bestDiskCenter.x + roiRect.x;
         centroidResult->centroidY = bestDiskCenter.y + roiRect.y;
         centroidResult->objectSize = cvRound(bestDiskCenter.radius);
-        m_diskContour = bestContour;
+        *SelectedDiskContour = bestContour;
         return true;
     }
 
@@ -915,7 +918,7 @@ bool SolarSystemObject::FindContoursCentroid(const Mat img8, bool roiActive, con
 
 // Handle retries for blob-based detection.  If the object isn't found, decrease the MinBlobDiameter property
 // in small steps until the object is found or until 50 attempts have been made.  MinBlobDiameter steps start at
-// 80% of the MaxBlobDiameter. All attempts are repeated on the same image
+// 80% of the MaxBlobDiameter. All attempts are done using the same image
 bool SolarSystemObject::RetryBlobDetection(Mat img8, int roiX, int roiY, CentroidResult *centroidInfo,
                                            std::vector<cv::Point> *blobContour)
 {
@@ -980,7 +983,7 @@ bool SolarSystemObject::RetryBlobDetection(Mat img8, int roiX, int roiY, Centroi
 // target is assumed to be bright-on-dark (unless inversion is specified in the tool); and must have a size within user-defined
 // limits.
 bool SolarSystemObject::FindBlobCentroid(Mat img8, int roiX, int roiY, CentroidResult *centroidInfo,
-                                         std::vector<cv::Point> *blobContour)
+                                         std::vector<cv::Point> *blobContour) const
 {
     SimpleBlobDetector::Params params;
     Mat preppedMat;
@@ -1171,7 +1174,8 @@ bool SolarSystemObject::FindDisk(const usImage *image, bool autoSelect, Star *pD
 }
 
 // Calculate metric for a solar system object
-double SolarSystemObject::CalcDiskMetrics(const usImage *pImg, int center_x, int center_y, int r, int annulusWidth, Star *pDisk)
+double SolarSystemObject::CalcDiskMetrics(const usImage *pImg, int center_x, int center_y, int r, int annulusWidth,
+                                          Star *pDisk) const
 {
     const double sigma_factor = 1.0;
     int scopeOuter = r + annulusWidth * 3;
@@ -1279,7 +1283,7 @@ bool SolarSystemObject::FindSolarSystemObject(const usImage *pImage, bool autoSe
     m_SolarSystemObjWatchdog.Start();
 
     // Default error status message
-    m_statusMsg = _("Object not found");
+    SetStatusMessage(_("Object not found"));
 
     // Skip detection when paused
     if (m_paramDetectionPaused)
@@ -1416,7 +1420,7 @@ bool SolarSystemObject::FindSolarSystemObject(const usImage *pImage, bool autoSe
             Mat imgFiltered;
             GaussianBlur(img8, imgFiltered, cv::Size(3, 3), 1.5);
             detectionResult = FindContoursCentroid(imgFiltered, roiActive, clickedPoint, roiRect, activeRoiLimits,
-                                                   distanceRoiMax, &m_lastCentroidResult);
+                                                   distanceRoiMax, &m_lastCentroidResult, &m_diskContour);
         }
         if (detectionResult)
         {
@@ -1434,7 +1438,7 @@ bool SolarSystemObject::FindSolarSystemObject(const usImage *pImage, bool autoSe
             SsgTool::UpdateCentroidInfoStats(m_lastCentroidResult.centroidX, m_lastCentroidResult.centroidY, m_radius);
         }
         // For use by visual aid for parameter tuning
-        if (GetVisualElementsEnabled())
+        if (GetShowContours())
         {
             m_syncLock.Lock();
             m_roiRect = roiRect;
