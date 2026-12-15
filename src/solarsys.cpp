@@ -101,8 +101,6 @@ SolarSystemObject::SolarSystemObject()
     // values will be handled by SolarSystemTool
     InitializeDetectionParams();
 
-    // Remove the alert dialog setting for pausing SSG detection
-    // pConfig->Global.DeleteEntry(PauseSsgDetectionAlertEnabledKey());
     m_distanceStats = new DescriptiveStats();
     m_retryingFind = false;
 }
