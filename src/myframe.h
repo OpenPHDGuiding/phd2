@@ -277,6 +277,7 @@ public:
     bool m_rawImageMode;
     bool m_rawImageModeWarningDone;
     wxSize m_prevDarkFrameSize;
+    bool m_alreadyClosed;
 
     void RegisterTextCtrl(wxTextCtrl *ctrl);
 
