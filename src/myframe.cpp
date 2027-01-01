@@ -211,7 +211,8 @@ struct FileDropTarget : public wxFileDropTarget
 // ---------------------- Main Frame -------------------------------------
 // frame constructor
 MyFrame::MyFrame()
-    : wxFrame(nullptr, wxID_ANY, wxEmptyString), m_showBookmarksAccel(0), m_bookmarkLockPosAccel(0), pStatsWin(nullptr)
+    : wxFrame(nullptr, wxID_ANY, wxEmptyString), m_showBookmarksAccel(0), m_bookmarkLockPosAccel(0), pStatsWin(nullptr),
+      m_alreadyClosed(false)
 {
     m_mgr.SetManagedWindow(this);
 
@@ -2154,6 +2155,14 @@ double MyFrame::CurrentGuideErrorSmoothed() const
 
 void MyFrame::OnClose(wxCloseEvent& event)
 {
+    // If the user is shutting down via a Windows shutdown or reboot (!), we could be coming through here more than once
+    // If we've already processed the first close event, skip the subsequent ones
+    if (m_alreadyClosed)
+    {
+        Debug.Write("MyFrame OnClose event already processed");
+        return;
+    }
+
     if (CaptureActive && event.CanVeto())
     {
         bool confirmed = ConfirmDialog::Confirm(_("Are you sure you want to exit while capturing is active?"),
@@ -2166,7 +2175,7 @@ void MyFrame::OnClose(wxCloseEvent& event)
     }
 
     Debug.Write("MyFrame::OnClose proceeding\n");
-
+    m_alreadyClosed = true;
     StopCapturing();
 
     bool killed = StopWorkerThread(m_pPrimaryWorkerThread);
@@ -2188,11 +2197,13 @@ void MyFrame::OnClose(wxCloseEvent& event)
                                          this->GetSize().y, this->GetScreenPosition().x, this->GetScreenPosition().y);
     pConfig->Global.SetString("/geometry", geometry);
 
-    if (help->GetFrame())
-        help->GetFrame()->Close();
-    delete help;
-    help = 0;
-
+    if (help)
+    {
+        if (help->GetFrame())
+            help->GetFrame()->Close();
+        delete help;
+        help = nullptr;
+    }
     Destroy();
 }
 
