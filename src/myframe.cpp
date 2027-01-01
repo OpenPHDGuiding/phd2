@@ -2197,7 +2197,7 @@ void MyFrame::OnClose(wxCloseEvent& event)
                                          this->GetSize().y, this->GetScreenPosition().x, this->GetScreenPosition().y);
     pConfig->Global.SetString("/geometry", geometry);
 
-    if (help != nullptr)
+    if (help)
     {
         if (help->GetFrame())
             help->GetFrame()->Close();
